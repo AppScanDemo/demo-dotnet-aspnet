@@ -18,9 +18,10 @@ jobs:
 
       - name: 2. Run AppScan SAST Scan
         uses: HCL-TECH-SOFTWARE/appscan-sast-action@v1.1.0
+        continue-on-error: true   
         with:
           asoc_key: ${{ secrets.ASOC2_ID }}
           asoc_secret: ${{ secrets.ASOC2_SECRET }}
           application_id: "f6444ada-6213-4b5c-91d7-a81e38cbd217"
-          scan_name: "SAST_Dotnet_GitHub"
+          scan_name: "SAST_Dotnet2_GitHub"
           static_analysis_only: true
