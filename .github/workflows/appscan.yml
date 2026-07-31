@@ -19,12 +19,26 @@ jobs:
       - name: 2. Download & Setup SAClientUtil (Windows)
         shell: powershell
         run: |
+          # 1. Login ke ASoC REST API untuk mengambil Bearer Token
+          Write-Host "Login ke ASoC API..."
+          $body = @{
+              KeyId = "${{ secrets.ASOC2_ID }}"
+              KeySecret = "${{ secrets.ASOC2_SECRET }}"
+          } | ConvertTo-Json
+
+          $auth = Invoke-RestMethod -Uri "https://cloud.appscan.com/api/v4/Account/ApiKeyLogin" -Method Post -Body $body -ContentType "application/json"
+          $token = $auth.Token
+
+          if (-not $token) {
+              Write-Error "Gagal mendapatkan token dari ASoC! Periksa ASOC2_ID dan ASOC2_SECRET di Secrets repository."
+              exit 1
+          }
+
+          # 2. Download SAClientUtil menggunakan Bearer Token + curl.exe (-sL follow redirect)
           Write-Host "Mengunduh SAClientUtil resmi dari ASoC API v4..."
+          curl.exe -sL -H "Authorization: Bearer $token" "https://cloud.appscan.com/api/v4/SCAResources/SAClientUtil?os=Windows" -o "SAClientUtil.zip"
           
-          # Gunakan URL API v4 yang benar dengan curl.exe (-L untuk otomatis follow redirect)
-          curl.exe -sL "https://cloud.appscan.com/api/v4/SCAResources/SAClientUtil?os=Windows" -o "SAClientUtil.zip"
-          
-          # Validasi ukuran file (memastikan ZIP asli terunduh > 10MB, bukan HTML error)
+          # 3. Validasi ukuran file ZIP (harus > 10 MB)
           $fileSize = (Get-Item "SAClientUtil.zip").Length
           Write-Host "Ukuran file terunduh: $fileSize bytes"
           if ($fileSize -lt 10000000) {
@@ -33,10 +47,11 @@ jobs:
               exit 1
           }
 
+          # 4. Ekstrak ZIP
           Write-Host "Mengekstrak SAClientUtil..."
           Expand-Archive -Path "SAClientUtil.zip" -DestinationPath "$env:USERPROFILE\SAClientUtil" -Force
 
-          # Daftarkan folder bin ke GITHUB_PATH Runner
+          # 5. Daftarkan folder bin ke GITHUB_PATH Runner
           $saclientDir = Get-ChildItem -Path "$env:USERPROFILE\SAClientUtil" -Directory | Select-Object -First 1
           echo "$($saclientDir.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
