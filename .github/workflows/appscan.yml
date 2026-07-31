@@ -2,26 +2,41 @@ name: HCL AppScan on Cloud (ASoC) SAST Scan - .NET
 
 on:
   push:
-    branches: [ "main", "master", "VS_2010" ] # <--- Ditambahkan agar memicu di branch VS_2010
+    branches: [ "main", "master", "VS_2010" ]
   pull_request:
     branches: [ "main", "master", "VS_2010" ]
-  workflow_dispatch: # <--- Menambahkan tombol "Run workflow" manual di tab Actions
+  workflow_dispatch:
 
 jobs:
   AppScan-SAST-Dotnet:
     name: Run AppScan SAST Scan (.NET)
-    runs-on: windows-latest # <--- WAJIB Windows untuk .NET Framework / Visual Studio 2010
+    runs-on: windows-latest
 
     steps:
       - name: 1. Checkout Code
         uses: actions/checkout@v4
 
-      - name: 2. Run AppScan SAST Scan
-        uses: HCL-TECH-SOFTWARE/appscan-sast-action@v1.1.0
-        continue-on-error: true
-        with:
-          asoc_key: ${{ secrets.ASOC2_ID }}
-          asoc_secret: ${{ secrets.ASOC2_SECRET }}
-          application_id: "f6444ada-6213-4b5c-91d7-a81e38cbd217"
-          scan_name: "SAST_Dotnet_GitHub"
-          static_analysis_only: true
+      - name: 2. Download & Setup SAClientUtil (Windows)
+        shell: powershell
+        run: |
+          # Download SAClientUtil Windows dari ASoC
+          Invoke-WebRequest -Uri "https://cloud.appscan.com/api/SCAResources/ClientCode?clientType=Windows" -OutFile "SAClientUtil.zip"
+          
+          # Extract zip
+          Expand-Archive -Path "SAClientUtil.zip" -DestinationPath "$env:USERPROFILE\SAClientUtil"
+          
+          # Tambahkan binary appscan ke PATH GitHub Runner
+          $saclientDir = Get-ChildItem -Path "$env:USERPROFILE\SAClientUtil" -Directory | Select-Object -First 1
+          echo "$($saclientDir.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: 3. Generate IRX & Run SAST Scan
+        shell: cmd
+        run: |
+          :: 1. Login ke ASoC
+          appscan.bat api_login -u "${{ secrets.ASOC2_ID }}" -p "${{ secrets.ASOC2_SECRET }}" -st
+          
+          :: 2. Buat paket .irx dari source .NET
+          appscan.bat prepare -n WebGoat_NET_Scan -d .
+          
+          :: 3. Upload dan Jalankan Scan
+          appscan.bat queue_analysis -a "f6444ada-6213-4b5c-91d7-a81e38cbd217" -n "SAST_Dotnet_GitHub"
