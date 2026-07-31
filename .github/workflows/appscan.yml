@@ -1,0 +1,31 @@
+name: HCL AppScan on Cloud (ASoC) SAST Scan - .NET
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  AppScan-SAST-Dotnet:
+    name: Run AppScan SAST Scan (.NET)
+    runs-on: ubuntu-latest # Gunakan windows-latest jika proyek menggunakan .NET Framework klasik (Non-Core)
+
+    steps:
+      - name: 1. Checkout Code
+        uses: actions/checkout@v4
+
+      - name: 2. Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x' # Sesuaikan dengan versi .NET yang digunakan di proyek (misal: 6.0.x, 7.0.x, 8.0.x)
+
+      - name: 3. Run AppScan SAST Scan
+        uses: HCL-TECH-SOFTWARE/appscan-sast-action@v1.1.0
+        continue-on-error: true # Tetap dipasang untuk mengabaikan bug internal JS HCL di akhir proses
+        with:
+          asoc_key: ${{ secrets.ASOC2_ID }}
+          asoc_secret: ${{ secrets.ASOC2_SECRET }}
+          application_id: "GANTI_DENGAN_APP_ID_ASOC_DOTNET"
+          scan_name: "SAST_Dotnet_GitHub"
+          static_analysis_only: true
