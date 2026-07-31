@@ -19,13 +19,13 @@ jobs:
       - name: 2. Download & Setup SAClientUtil (Windows)
         shell: powershell
         run: |
-          # Download SAClientUtil Windows dari ASoC
-          Invoke-WebRequest -Uri "https://cloud.appscan.com/api/SCAResources/ClientCode?clientType=Windows" -OutFile "SAClientUtil.zip"
+          # Download menggunakan curl.exe dengan flag -L (follow redirect)
+          curl.exe -sL "https://cloud.appscan.com/api/SCAResources/ClientCode?clientType=Windows" -o "SAClientUtil.zip"
           
-          # Extract zip
-          Expand-Archive -Path "SAClientUtil.zip" -DestinationPath "$env:USERPROFILE\SAClientUtil"
+          # Ekstrak file zip
+          Expand-Archive -Path "SAClientUtil.zip" -DestinationPath "$env:USERPROFILE\SAClientUtil" -Force
           
-          # Tambahkan binary appscan ke PATH GitHub Runner
+          # Tambahkan direktori bin SAClientUtil ke PATH GitHub Runner
           $saclientDir = Get-ChildItem -Path "$env:USERPROFILE\SAClientUtil" -Directory | Select-Object -First 1
           echo "$($saclientDir.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
