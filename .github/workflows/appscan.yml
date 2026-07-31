@@ -19,24 +19,37 @@ jobs:
       - name: 2. Download & Setup SAClientUtil (Windows)
         shell: powershell
         run: |
-          # Download menggunakan curl.exe dengan flag -L (follow redirect)
-          curl.exe -sL "https://cloud.appscan.com/api/SCAResources/ClientCode?clientType=Windows" -o "SAClientUtil.zip"
-          
-          # Ekstrak file zip
+          # 1. Login ke REST API ASoC untuk mengambil Bearer Token
+          $body = @{
+              KeyId = "${{ secrets.ASOC2_ID }}"
+              KeySecret = "${{ secrets.ASOC2_SECRET }}"
+          } | ConvertTo-Json
+
+          $auth = Invoke-RestMethod -Uri "https://cloud.appscan.com/api/v4/Account/ApiKeyLogin" -Method Post -Body $body -ContentType "application/json"
+          $token = $auth.Token
+
+          # 2. Download SAClientUtil menggunakan Bearer Token
+          $headers = @{
+              "Authorization" = "Bearer $token"
+              "Accept" = "application/octet-stream"
+          }
+          Invoke-WebRequest -Uri "https://cloud.appscan.com/api/SCAResources/ClientCode?clientType=Windows" -Headers $headers -OutFile "SAClientUtil.zip"
+
+          # 3. Ekstrak file zip asli
           Expand-Archive -Path "SAClientUtil.zip" -DestinationPath "$env:USERPROFILE\SAClientUtil" -Force
-          
-          # Tambahkan direktori bin SAClientUtil ke PATH GitHub Runner
+
+          # 4. Tambahkan folder bin ke PATH
           $saclientDir = Get-ChildItem -Path "$env:USERPROFILE\SAClientUtil" -Directory | Select-Object -First 1
           echo "$($saclientDir.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: 3. Generate IRX & Run SAST Scan
         shell: cmd
         run: |
-          :: 1. Login ke ASoC
+          :: 1. Login CLI
           appscan.bat api_login -u "${{ secrets.ASOC2_ID }}" -p "${{ secrets.ASOC2_SECRET }}" -st
           
-          :: 2. Buat paket .irx dari source .NET
+          :: 2. Buat file .irx dari source .NET Framework
           appscan.bat prepare -n WebGoat_NET_Scan -d .
           
-          :: 3. Upload dan Jalankan Scan
+          :: 3. Upload & Jalankan Scan di Portal ASoC
           appscan.bat queue_analysis -a "f6444ada-6213-4b5c-91d7-a81e38cbd217" -n "SAST_Dotnet_GitHub"
